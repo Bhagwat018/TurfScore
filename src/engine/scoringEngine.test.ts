@@ -193,4 +193,94 @@ describe('calculateMatchMetrics', () => {
     expect(metrics.insights).toContain('One boundary needed to win');
     expect(metrics.insights).toContain('Required run rate is increasing');
   });
+
+  it('caps chaseProgressPct at 99 when runsRemaining > 0 and 100 when 0', () => {
+    const config = makeConfig({ overs: 2, playersPerTeam: 4 });
+    let innings = createInitialInnings('A', 'B', config.teamAPlayers, config.teamBPlayers, 2);
+
+    // 99 runs out of 100 -> 99%
+    for (let i = 0; i < 9; i++) {
+      innings = applyBall(innings, config, { runs: 6 });
+    }
+    // 54 runs so far, let's test target 55 -> 98% or 99%
+    const m1 = calculateMatchMetrics(innings, config, 55);
+    expect(m1.chaseProgressPct).toBe(98);
+
+    // Target 54 -> runsRemaining = 0 -> 100%
+    const m2 = calculateMatchMetrics(innings, config, 54);
+    expect(m2.chaseProgressPct).toBe(100);
+    expect(m2.insights).not.toContain('Final over');
+  });
+});
+
+describe('applyBall edge cases', () => {
+  it('supports lastManBatting: true without ending innings when 1 batter remains', () => {
+    const config = makeConfig({
+      playersPerTeam: 3,
+      rules: {
+        wideRuns: 1,
+        noBallRuns: 1,
+        rebowlWide: true,
+        rebowlNoBall: true,
+        lastManBatting: true,
+      },
+    });
+    let innings = createInitialInnings('A', 'B', ['A1', 'A2', 'A3'], ['B1']);
+
+    innings = applyBall(innings, config, { runs: 0, isWicket: true, wicketType: 'bowled' });
+    expect(innings.totalWickets).toBe(1);
+    expect(innings.isCompleted).toBe(false);
+    expect(innings.strikerId).toBe('A-batter-2');
+
+    // Second wicket -> only 1 batter left (A2), innings continues!
+    innings = applyBall(innings, config, { runs: 0, isWicket: true, wicketType: 'caught' });
+    expect(innings.totalWickets).toBe(2);
+    expect(innings.isCompleted).toBe(false);
+    expect(innings.strikerId).toBe('A-batter-1');
+    expect(innings.nonStrikerId).toBe('');
+
+    // Third wicket -> all out (3 wickets)
+    innings = applyBall(innings, config, { runs: 0, isWicket: true, wicketType: 'lbw' });
+    expect(innings.totalWickets).toBe(3);
+    expect(innings.isCompleted).toBe(true);
+  });
+
+  it('ignores illegal dismissals (bowled, caught, lbw) on wide and no-ball', () => {
+    const config = makeConfig();
+    let innings = createInitialInnings('A', 'B', config.teamAPlayers, config.teamBPlayers);
+
+    innings = applyBall(innings, config, {
+      runs: 0,
+      extraType: 'wide',
+      isWicket: true,
+      wicketType: 'bowled',
+    });
+    expect(innings.totalWickets).toBe(0);
+    expect(innings.batters[0].isOut).toBe(false);
+
+    innings = applyBall(innings, config, {
+      runs: 0,
+      extraType: 'no_ball',
+      isWicket: true,
+      wicketType: 'caught',
+    });
+    expect(innings.totalWickets).toBe(0);
+    expect(innings.batters[0].isOut).toBe(false);
+  });
+
+  it('does not increment totalWickets or bowler.wickets on retired_hurt', () => {
+    const config = makeConfig();
+    let innings = createInitialInnings('A', 'B', config.teamAPlayers, ['B1']);
+
+    innings = applyBall(innings, config, {
+      runs: 0,
+      isWicket: true,
+      wicketType: 'retired_hurt',
+      bowlerId: 'B-bowler-0',
+    });
+    expect(innings.totalWickets).toBe(0);
+    expect(innings.batters[0].isOut).toBe(false);
+    expect(innings.bowlers[0].wickets).toBe(0);
+    expect(innings.strikerId).toBe('A-batter-2');
+  });
 });

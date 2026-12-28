@@ -31,7 +31,7 @@ export const LiveMatchPage: React.FC = () => {
 
   useEffect(() => {
     if (status === 'setup' || !firstInnings) {
-      navigate('/');
+      navigate('/', { replace: true });
     }
   }, [status, firstInnings, navigate]);
 
@@ -67,11 +67,17 @@ export const LiveMatchPage: React.FC = () => {
             <span className="font-bold text-white text-sm">TurfScore</span>
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-xl p-1">
+          <div
+            role="tablist"
+            aria-label="Match views"
+            className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-xl p-1"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'live'}
               onClick={() => setActiveTab('live')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 activeTab === 'live'
                   ? 'bg-emerald-500 text-slate-950'
                   : 'text-slate-400 hover:text-white'
@@ -82,8 +88,10 @@ export const LiveMatchPage: React.FC = () => {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'scorecard'}
               onClick={() => setActiveTab('scorecard')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 activeTab === 'scorecard'
                   ? 'bg-emerald-500 text-slate-950'
                   : 'text-slate-400 hover:text-white'
@@ -97,8 +105,9 @@ export const LiveMatchPage: React.FC = () => {
           <button
             type="button"
             onClick={handleNewMatch}
+            aria-label="New Match"
             title="New Match"
-            className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
@@ -120,6 +129,8 @@ export const LiveMatchPage: React.FC = () => {
                 config={config}
                 targetScore={targetScore}
                 onStartChase={startSecondInnings}
+                onUndo={undoLastBall}
+                canUndo={historyStack.length > 0}
               />
             )}
 

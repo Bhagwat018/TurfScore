@@ -49,7 +49,7 @@ const buildWormData = (
         }
       }
     }
-    if (legalInOver > 0 || innings.ballsHistory.length > 0) {
+    if (legalInOver > 0 || (innings.ballsHistory.length > 0 && currentOver === 1)) {
       const entry = overMap.get(currentOver) || { over: currentOver };
       entry[key] = cumulative;
       overMap.set(currentOver, entry);
@@ -116,7 +116,11 @@ export const ScorecardAnalytics: React.FC<ScorecardAnalyticsProps> = ({
                         )}
                       </div>
                       <div className="text-[10px] text-slate-500 capitalize">
-                        {b.isOut ? b.wicketType?.replace('_', ' ') || 'out' : 'not out'}
+                        {b.isOut
+                          ? b.wicketType?.replace('_', ' ') || 'out'
+                          : b.balls === 0 && !b.isOnStrike
+                          ? 'yet to bat'
+                          : 'not out'}
                       </div>
                     </td>
                     <td className="py-2 px-2 text-right font-bold tabular-nums">
@@ -148,6 +152,49 @@ export const ScorecardAnalytics: React.FC<ScorecardAnalyticsProps> = ({
             {innings.extras.byes} • Lb {innings.extras.legByes}
           </span>
         </div>
+
+        {innings.bowlers.length > 0 && (
+          <div className="overflow-x-auto border-t border-slate-800">
+            <table className="w-full text-left text-xs">
+              <thead className="text-slate-400 bg-slate-900/60 border-b border-slate-800/80">
+                <tr>
+                  <th className="py-2 px-3 font-medium">Bowler</th>
+                  <th className="py-2 px-2 text-right font-medium">O</th>
+                  <th className="py-2 px-2 text-right font-medium">R</th>
+                  <th className="py-2 px-2 text-right font-medium">W</th>
+                  <th className="py-2 px-3 text-right font-medium">Econ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/50">
+                {innings.bowlers.map((bw) => {
+                  const econ =
+                    bw.legalBalls > 0
+                      ? ((bw.runsConceded / bw.legalBalls) * 6).toFixed(2)
+                      : '0.00';
+                  return (
+                    <tr key={bw.id} className="text-slate-200">
+                      <td className="py-2 px-3 font-medium text-white">
+                        {bw.name}
+                      </td>
+                      <td className="py-2 px-2 text-right text-slate-400 tabular-nums">
+                        {formatOvers(bw.legalBalls)}
+                      </td>
+                      <td className="py-2 px-2 text-right tabular-nums">
+                        {bw.runsConceded}
+                      </td>
+                      <td className="py-2 px-2 text-right font-bold text-emerald-400 tabular-nums">
+                        {bw.wickets}
+                      </td>
+                      <td className="py-2 px-3 text-right text-slate-400 tabular-nums">
+                        {econ}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     );
   };

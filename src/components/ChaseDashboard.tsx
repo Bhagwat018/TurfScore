@@ -45,8 +45,12 @@ export const ChaseDashboard: React.FC<ChaseDashboardProps> = ({
                 } remaining`}
           </p>
           <p className="text-xs text-amber-300/80 mt-0.5">
-            Target: {targetScore} • RRR: {rrr.toFixed(2)} •{' '}
-            {runsNeededPerOver.toFixed(1)} runs/over
+            Target: {targetScore} • RRR:{' '}
+            {Number.isFinite(rrr) ? rrr.toFixed(2) : '0.00'} •{' '}
+            {Number.isFinite(runsNeededPerOver)
+              ? runsNeededPerOver.toFixed(1)
+              : '0.0'}{' '}
+            runs/over
           </p>
         </div>
       </div>
@@ -56,14 +60,16 @@ export const ChaseDashboard: React.FC<ChaseDashboardProps> = ({
         <div className="flex items-center justify-between text-[11px] text-slate-400">
           <span>Chase Progress</span>
           <span className="font-semibold text-amber-400">
-            {Math.min(100, Math.round(chaseProgressPct))}%
+            {Math.max(0, Math.min(100, Math.round(chaseProgressPct)))}%
           </span>
         </div>
         <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
           <motion.div
             className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 rounded-full"
             initial={{ width: 0 }}
-            animate={{ width: `${Math.min(100, chaseProgressPct)}%` }}
+            animate={{
+              width: `${Math.max(0, Math.min(100, chaseProgressPct))}%`,
+            }}
             transition={{ duration: 0.35 }}
           />
         </div>

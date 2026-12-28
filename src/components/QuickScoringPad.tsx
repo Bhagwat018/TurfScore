@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RotateCcw, X, ShieldAlert } from 'lucide-react';
 import type { ExtraType, WicketType } from '../types/match';
@@ -29,24 +29,43 @@ const WICKET_TYPES: { value: WicketType; label: string }[] = [
   { value: 'other', label: 'Other' },
 ];
 
+type ModalMode =
+  | 'wicket'
+  | 'run_out_runs'
+  | 'bye'
+  | 'leg_bye'
+  | 'wide'
+  | 'no_ball'
+  | null;
+
 export const QuickScoringPad: React.FC<QuickScoringPadProps> = ({
   onRecordBall,
   onUndo,
   canUndo,
   disabled = false,
 }) => {
-  const [modalMode, setModalMode] = useState<'wicket' | 'bye' | 'leg_bye' | null>(
-    null
-  );
+  const [modalMode, setModalMode] = useState<ModalMode>(null);
+
+  useEffect(() => {
+    if (disabled && modalMode !== null) {
+      setModalMode(null);
+    }
+  }, [disabled, modalMode]);
+
+  useEffect(() => {
+    if (!modalMode) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setModalMode(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [modalMode]);
 
   const handleRunTap = (runs: number) => {
     if (disabled) return;
     onRecordBall({ runs, extraType: 'none' });
-  };
-
-  const handleExtraTap = (extraType: 'wide' | 'no_ball') => {
-    if (disabled) return;
-    onRecordBall({ runs: 0, extraType, extraRuns: 0 });
   };
 
   return (
@@ -117,7 +136,7 @@ export const QuickScoringPad: React.FC<QuickScoringPadProps> = ({
           <button
             type="button"
             disabled={disabled}
-            onClick={() => handleExtraTap('wide')}
+            onClick={() => setModalMode('wide')}
             className="h-11 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 text-sky-300 font-bold text-xs border border-sky-500/30 transition-all cursor-pointer disabled:opacity-40"
           >
             Wide
@@ -125,7 +144,7 @@ export const QuickScoringPad: React.FC<QuickScoringPadProps> = ({
           <button
             type="button"
             disabled={disabled}
-            onClick={() => handleExtraTap('no_ball')}
+            onClick={() => setModalMode('no_ball')}
             className="h-11 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 text-sky-300 font-bold text-xs border border-sky-500/30 transition-all cursor-pointer disabled:opacity-40"
           >
             No Ball
@@ -171,33 +190,45 @@ export const QuickScoringPad: React.FC<QuickScoringPadProps> = ({
         </div>
       </div>
 
-      {/* Modal/Drawer for Wicket or Bye/Leg Bye */}
+      {/* Modal/Drawer for Wicket or Extras */}
       <AnimatePresence>
         {modalMode && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            onClick={() => setModalMode(null)}
             className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Delivery options"
               initial={{ y: 40, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 40, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
               className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-white">
                   {modalMode === 'wicket'
                     ? 'Select Wicket Type'
+                    : modalMode === 'run_out_runs'
+                    ? 'Completed Runs on Run Out'
+                    : modalMode === 'wide'
+                    ? 'Wide + Additional Runs'
+                    : modalMode === 'no_ball'
+                    ? 'No Ball + Additional Runs'
                     : modalMode === 'bye'
                     ? 'Select Bye Runs'
                     : 'Select Leg Bye Runs'}
                 </h3>
                 <button
                   type="button"
+                  aria-label="Close modal"
                   onClick={() => setModalMode(null)}
-                  className="p-1.5 rounded-full bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -209,18 +240,66 @@ export const QuickScoringPad: React.FC<QuickScoringPadProps> = ({
                     <button
                       key={wt.value}
                       type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        if (wt.value === 'run_out') {
+                          setModalMode('run_out_runs');
+                        } else {
+                          onRecordBall({
+                            runs: 0,
+                            extraType: 'none',
+                            isWicket: true,
+                            wicketType: wt.value,
+                          });
+                          setModalMode(null);
+                        }
+                      }}
+                      className="min-h-[44px] py-3 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-semibold text-sm border border-rose-500/30 transition-colors cursor-pointer disabled:opacity-40"
+                    >
+                      {wt.label}
+                    </button>
+                  ))}
+                </div>
+              ) : modalMode === 'run_out_runs' ? (
+                <div className="grid grid-cols-4 gap-2">
+                  {[0, 1, 2, 3].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      disabled={disabled}
                       onClick={() => {
                         onRecordBall({
-                          runs: 0,
+                          runs: r,
                           extraType: 'none',
                           isWicket: true,
-                          wicketType: wt.value,
+                          wicketType: 'run_out',
                         });
                         setModalMode(null);
                       }}
-                      className="py-3 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-semibold text-sm border border-rose-500/30 transition-colors cursor-pointer"
+                      className="min-h-[44px] py-3.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold text-lg border border-rose-500/30 transition-colors cursor-pointer disabled:opacity-40"
                     >
-                      {wt.label}
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              ) : modalMode === 'wide' || modalMode === 'no_ball' ? (
+                <div className="grid grid-cols-3 gap-2">
+                  {[0, 1, 2, 3, 4, 6].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        onRecordBall({
+                          runs: 0,
+                          extraType: modalMode,
+                          extraRuns: r,
+                        });
+                        setModalMode(null);
+                      }}
+                      className="min-h-[44px] py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-bold text-base border border-sky-500/30 transition-colors cursor-pointer disabled:opacity-40"
+                    >
+                      {r === 0 ? 'Standard (+0)' : `+${r}`}
                     </button>
                   ))}
                 </div>
@@ -230,6 +309,7 @@ export const QuickScoringPad: React.FC<QuickScoringPadProps> = ({
                     <button
                       key={r}
                       type="button"
+                      disabled={disabled}
                       onClick={() => {
                         onRecordBall({
                           runs: 0,
@@ -238,7 +318,7 @@ export const QuickScoringPad: React.FC<QuickScoringPadProps> = ({
                         });
                         setModalMode(null);
                       }}
-                      className="py-3.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-bold text-lg border border-sky-500/30 transition-colors cursor-pointer"
+                      className="min-h-[44px] py-3.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-bold text-lg border border-sky-500/30 transition-colors cursor-pointer disabled:opacity-40"
                     >
                       {r}
                     </button>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Play, Trophy } from 'lucide-react';
+import { Play, Trophy, RotateCcw } from 'lucide-react';
 import type { InningsState, MatchConfig } from '../types/match';
 import { formatOvers } from '../engine/scoringEngine';
 
@@ -9,6 +9,8 @@ interface InningsBreakScreenProps {
   config: MatchConfig;
   targetScore: number;
   onStartChase: () => void;
+  onUndo?: () => void;
+  canUndo?: boolean;
 }
 
 export const InningsBreakScreen: React.FC<InningsBreakScreenProps> = ({
@@ -16,6 +18,8 @@ export const InningsBreakScreen: React.FC<InningsBreakScreenProps> = ({
   config,
   targetScore,
   onStartChase,
+  onUndo,
+  canUndo = false,
 }) => {
   const battingName =
     firstInnings.battingTeam === 'A' ? config.teamAName : config.teamBName;
@@ -52,19 +56,33 @@ export const InningsBreakScreen: React.FC<InningsBreakScreenProps> = ({
           {targetScore}
         </p>
         <p className="text-xs text-slate-400">
-          Needs {targetScore} runs in {config.overs} overs (RRR:{' '}
-          {(targetScore / config.overs).toFixed(2)})
+          Needs {targetScore} {targetScore === 1 ? 'run' : 'runs'} in{' '}
+          {config.overs} {config.overs === 1 ? 'over' : 'overs'} (RRR:{' '}
+          {config.overs > 0 ? (targetScore / config.overs).toFixed(2) : '0.00'})
         </p>
       </div>
 
-      <button
-        type="button"
-        onClick={onStartChase}
-        className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-base flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/25 transition-all cursor-pointer"
-      >
-        <Play className="w-5 h-5 fill-current" />
-        START CHASE
-      </button>
+      <div className="space-y-2.5">
+        <button
+          type="button"
+          onClick={onStartChase}
+          className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-base flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/25 transition-all cursor-pointer"
+        >
+          <Play className="w-5 h-5 fill-current" />
+          START CHASE
+        </button>
+
+        {onUndo && canUndo && (
+          <button
+            type="button"
+            onClick={onUndo}
+            className="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-slate-700 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Undo Last Ball
+          </button>
+        )}
+      </div>
     </motion.div>
   );
 };

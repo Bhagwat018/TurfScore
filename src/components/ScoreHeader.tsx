@@ -81,7 +81,7 @@ export const ScoreHeader: React.FC<ScoreHeaderProps> = ({
       </div>
 
       {/* Huge Score Display */}
-      <div className="flex items-baseline justify-between">
+      <div className="flex items-baseline justify-between" aria-live="polite">
         <div className="flex items-baseline gap-2">
           <AnimatePresence mode="popLayout">
             <motion.span
@@ -195,6 +195,7 @@ export const ScoreHeader: React.FC<ScoreHeaderProps> = ({
             last6Balls.map((ball) => (
               <span
                 key={ball.id}
+                aria-label={`Ball outcome ${formatBallBadge(ball)}`}
                 className={`min-w-[26px] h-6 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center border ${getBallBadgeStyle(
                   ball
                 )}`}

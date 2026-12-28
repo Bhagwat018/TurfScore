@@ -157,7 +157,7 @@ export const useMatchStore = create<MatchStore>()(
             firstInnings: updatedInnings,
             status: isBreak ? 'innings_break' : 'first_innings',
             targetScore: isBreak ? updatedInnings.totalRuns + 1 : null,
-            historyStack: [...state.historyStack, snapshot],
+            historyStack: [...state.historyStack, snapshot].slice(-30),
           });
           return;
         }
@@ -185,7 +185,7 @@ export const useMatchStore = create<MatchStore>()(
             status: result.isMatchOver ? 'completed' : 'second_innings',
             winner: result.winner,
             winMargin: result.winMargin,
-            historyStack: [...state.historyStack, snapshot],
+            historyStack: [...state.historyStack, snapshot].slice(-30),
           });
         }
       },
@@ -217,7 +217,7 @@ export const useMatchStore = create<MatchStore>()(
         set({
           secondInnings,
           status: 'second_innings',
-          historyStack: [...state.historyStack, createSnapshot(state)],
+          historyStack: [...state.historyStack, createSnapshot(state)].slice(-30),
         });
       },
 
@@ -230,6 +230,9 @@ export const useMatchStore = create<MatchStore>()(
         const nextHistory = state.historyStack.slice(0, -1);
         set({
           ...previous,
+          winner: previous.status === 'completed' ? previous.winner : undefined,
+          winMargin:
+            previous.status === 'completed' ? previous.winMargin : undefined,
           historyStack: nextHistory,
         });
       },
@@ -247,6 +250,7 @@ export const useMatchStore = create<MatchStore>()(
         const activeInnings = state[activeKey];
         if (!activeInnings || activeInnings.isCompleted) return;
 
+        const snapshot = createSnapshot(state);
         const nextStrikerId = activeInnings.nonStrikerId;
         const nextNonStrikerId = activeInnings.strikerId;
         const nextBatters = activeInnings.batters.map((b) => ({
@@ -261,6 +265,7 @@ export const useMatchStore = create<MatchStore>()(
             nonStrikerId: nextNonStrikerId,
             batters: nextBatters,
           },
+          historyStack: [...state.historyStack, snapshot].slice(-30),
         });
       },
 
@@ -273,6 +278,24 @@ export const useMatchStore = create<MatchStore>()(
     }),
     {
       name: 'cricscore-match-storage',
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState ?? {}) as Partial<MatchStore>;
+        return {
+          ...currentState,
+          ...persisted,
+          config: {
+            ...currentState.config,
+            ...(persisted.config ?? {}),
+            rules: {
+              ...currentState.config.rules,
+              ...(persisted.config?.rules ?? {}),
+            },
+          },
+          historyStack: Array.isArray(persisted.historyStack)
+            ? persisted.historyStack.slice(-30)
+            : [],
+        };
+      },
     }
   )
 );

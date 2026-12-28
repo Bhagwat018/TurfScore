@@ -26,7 +26,13 @@ export const MatchCompletedScreen: React.FC<MatchCompletedScreenProps> = ({
       ? 'Match Tied!'
       : winner === 'A'
       ? `${config.teamAName} Won!`
-      : `${config.teamBName} Won!`;
+      : winner === 'B'
+      ? `${config.teamBName} Won!`
+      : 'Match Completed';
+
+  const showMargin =
+    winMargin &&
+    !(winner === 'tie' && winMargin.toLowerCase().includes('tie'));
 
   return (
     <motion.div
@@ -43,7 +49,7 @@ export const MatchCompletedScreen: React.FC<MatchCompletedScreenProps> = ({
           Match Completed
         </span>
         <h2 className="text-2xl font-black text-white">{winnerName}</h2>
-        {winMargin && <p className="text-sm text-emerald-300">{winMargin}</p>}
+        {showMargin && <p className="text-sm text-emerald-300">{winMargin}</p>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 text-left">

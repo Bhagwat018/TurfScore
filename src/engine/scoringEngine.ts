@@ -106,7 +106,12 @@ export function applyBall(
   }
 
   const extraType: ExtraType = input.extraType ?? 'none';
-  const isWicket = Boolean(input.isWicket);
+  const wicketType = input.wicketType ?? 'other';
+  const illegalOnExtra =
+    (extraType === 'wide' || extraType === 'no_ball') &&
+    (wicketType === 'bowled' || wicketType === 'caught' || wicketType === 'lbw');
+  const isWicket = Boolean(input.isWicket) && !illegalOnExtra;
+  const isRetiredHurt = isWicket && wicketType === 'retired_hurt';
 
   let isLegal = true;
   let batterRuns = 0;
@@ -184,8 +189,8 @@ export function applyBall(
       balls: facedBall ? batter.balls + 1 : batter.balls,
       fours: batter.fours + (batterRuns === 4 ? 1 : 0),
       sixes: batter.sixes + (batterRuns === 6 ? 1 : 0),
-      isOut: isWicket ? true : batter.isOut,
-      wicketType: isWicket ? input.wicketType ?? 'other' : batter.wicketType,
+      isOut: isWicket && !isRetiredHurt ? true : batter.isOut,
+      wicketType: isWicket ? wicketType : batter.wicketType,
     };
   });
 
@@ -199,7 +204,9 @@ export function applyBall(
       ...bowler,
       legalBalls: isLegal ? bowler.legalBalls + 1 : bowler.legalBalls,
       runsConceded: bowler.runsConceded + bowlerRuns,
-      wickets: bowler.wickets + (isWicket && input.wicketType !== 'run_out' ? 1 : 0),
+      wickets:
+        bowler.wickets +
+        (isWicket && !isRetiredHurt && wicketType !== 'run_out' ? 1 : 0),
       wides: bowler.wides + (extraType === 'wide' ? 1 : 0),
       noBalls: bowler.noBalls + (extraType === 'no_ball' ? 1 : 0),
     };
@@ -222,7 +229,7 @@ export function applyBall(
   let nextTotalWickets = innings.totalWickets;
   let isCompleted = false;
 
-  if (rotateForRuns) {
+  if (rotateForRuns && nextNonStrikerId) {
     [nextStrikerId, nextNonStrikerId] = [nextNonStrikerId, nextStrikerId];
   }
 
@@ -231,7 +238,9 @@ export function applyBall(
     : config.playersPerTeam - 1;
 
   if (isWicket) {
-    nextTotalWickets += 1;
+    if (!isRetiredHurt) {
+      nextTotalWickets += 1;
+    }
     if (nextTotalWickets >= maxWickets) {
       isCompleted = true;
     } else if (nextBatterIndex < nextBatters.length) {
@@ -251,6 +260,12 @@ export function applyBall(
           balls: 0,
         });
       }
+    } else if (config.rules.lastManBatting && nextTotalWickets < maxWickets) {
+      // Last man batting: keep the surviving batter on strike alone
+      const survivingBatter =
+        nextStrikerId === innings.strikerId ? nextNonStrikerId : nextStrikerId;
+      nextStrikerId = survivingBatter;
+      nextNonStrikerId = '';
     } else {
       isCompleted = true;
     }
@@ -261,7 +276,7 @@ export function applyBall(
     isCompleted = true;
   }
 
-  if (isLegal && nextLegalBalls % 6 === 0 && !isCompleted) {
+  if (isLegal && nextLegalBalls % 6 === 0 && !isCompleted && nextNonStrikerId) {
     [nextStrikerId, nextNonStrikerId] = [nextNonStrikerId, nextStrikerId];
   }
 
@@ -317,15 +332,20 @@ export function calculateMatchMetrics(
     }
   }
 
-  const chaseProgressPct = hasTarget
-    ? Math.min(100, Math.round((innings.totalRuns / targetScore) * 100))
-    : null;
+  const chaseProgressPct =
+    hasTarget && runsRemaining !== null
+      ? runsRemaining === 0
+        ? 100
+        : Math.min(99, Math.round((innings.totalRuns / targetScore) * 100))
+      : null;
 
   const insights: string[] = [];
+  const canShowOverInsights =
+    !innings.isCompleted && (runsRemaining === null || runsRemaining > 0);
 
-  if (ballsRemaining === 1 && !innings.isCompleted) {
+  if (ballsRemaining === 1 && canShowOverInsights) {
     insights.push('Final ball');
-  } else if (ballsRemaining > 0 && ballsRemaining <= 6 && !innings.isCompleted) {
+  } else if (ballsRemaining > 0 && ballsRemaining <= 6 && canShowOverInsights) {
     insights.push('Final over');
   }
 
@@ -336,8 +356,20 @@ export function calculateMatchMetrics(
       insights.push('One six needed to win');
     }
 
-    if (rrr !== null && rrr > crr && innings.legalBalls > 0) {
-      insights.push('Required run rate is increasing');
+    if (rrr !== null && innings.ballsHistory.length > 0) {
+      const lastBall = innings.ballsHistory[innings.ballsHistory.length - 1];
+      const lastBallTotalRuns = lastBall.runs + lastBall.extraRuns;
+      const prevRuns = innings.totalRuns - lastBallTotalRuns;
+      const prevLegalBalls = innings.legalBalls - (lastBall.isLegal ? 1 : 0);
+      const prevBallsRemaining = Math.max(0, totalAllowedBalls - prevLegalBalls);
+      const prevRunsRemaining = Math.max(0, targetScore - prevRuns);
+      const prevRrr =
+        prevBallsRemaining > 0
+          ? (prevRunsRemaining / prevBallsRemaining) * 6
+          : Infinity;
+      if (rrr > prevRrr) {
+        insights.push('Required run rate is increasing');
+      }
     }
   }
 
